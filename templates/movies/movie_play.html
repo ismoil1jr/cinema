@@ -1,0 +1,875 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ movie.title }} - Tomosha qilish - KinoBox.uz{% endblock %}
+
+{% block content %}
+<div class="player-container">
+    <!-- Video Player -->
+    <div class="video-player-wrapper">
+        <div class="video-player">
+            {% if movie.video_url %}
+                <video 
+                    id="moviePlayer" 
+                    controls 
+                    autoplay 
+                    preload="metadata"
+                    poster="{{ movie.backdrop.url }}"
+                    onloadedmetadata="initializePlayer()"
+                    ontimeupdate="updateProgress()"
+                    onended="onVideoEnded()"
+                >
+                    <source src="{{ movie.video_url }}" type="video/mp4">
+                    <p>Sizning brauzeringiz video formatini qo'llab-quvvatlamaydi.</p>
+                </video>
+            {% else %}
+                <div class="video-placeholder">
+                    <div class="placeholder-content">
+                        <i class="fas fa-play-circle"></i>
+                        <h3>Video hali yuklanmagan</h3>
+                        <p>Bu film uchun video fayl hali qo'shilmagan. Tez orada qo'shiladi!</p>
+                        <a href="/movie/{{ movie.id }}/" class="btn btn-primary">
+                            <i class="fas fa-arrow-left"></i>
+                            Film sahifasiga qaytish
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Player Controls Overlay -->
+        <div class="player-controls-overlay" id="playerControls">
+            <div class="controls-top">
+                <a href="/movie/{{ movie.id }}/" class="back-btn">
+                    <i class="fas fa-arrow-left"></i>
+                    Orqaga
+                </a>
+                <div class="movie-info-overlay">
+                    <h2>{{ movie.title }}</h2>
+                    <div class="movie-meta-overlay">
+                        <span>{{ movie.release_year }}</span>
+                        <span>{{ movie.duration }} daqiqa</span>
+                        <span>⭐ {{ movie.rating }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls-center">
+                <button class="control-btn" onclick="skipBackward()">
+                    <i class="fas fa-backward"></i>
+                    <span>10s</span>
+                </button>
+                <button class="control-btn play-pause-btn" onclick="togglePlayPause()">
+                    <i class="fas fa-play" id="playPauseIcon"></i>
+                </button>
+                <button class="control-btn" onclick="skipForward()">
+                    <i class="fas fa-forward"></i>
+                    <span>10s</span>
+                </button>
+            </div>
+            
+            <div class="controls-bottom">
+                <div class="progress-container">
+                    <div class="progress-bar" onclick="seekTo(event)">
+                        <div class="progress-filled" id="progressFilled"></div>
+                        <div class="progress-handle" id="progressHandle"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span>
+                        <span>/</span>
+                        <span id="totalTime">0:00</span>
+                    </div>
+                </div>
+                
+                <div class="controls-right">
+                    <button class="control-btn" onclick="toggleMute()">
+                        <i class="fas fa-volume-up" id="volumeIcon"></i>
+                    </button>
+                    <div class="volume-slider">
+                        <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="1" onchange="changeVolume()">
+                    </div>
+                    <button class="control-btn" onclick="changePlaybackSpeed()">
+                        <span id="speedDisplay">1x</span>
+                    </button>
+                    <button class="control-btn" onclick="toggleFullscreen()">
+                        <i class="fas fa-expand" id="fullscreenIcon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Movie Info Sidebar -->
+    <div class="movie-sidebar">
+        <div class="movie-details">
+            <h1>{{ movie.title }}</h1>
+            <div class="movie-meta">
+                <span class="year">{{ movie.release_year }}</span>
+                <span class="duration">{{ movie.duration }} daqiqa</span>
+                <span class="rating">⭐ {{ movie.rating }}</span>
+                {% if movie.required_plan %}
+                <span class="plan-badge plan-{{ movie.required_plan.name }}">
+                    <i class="fas fa-crown"></i>
+                    {{ movie.required_plan.get_name_display }}
+                </span>
+                {% endif %}
+            </div>
+            
+            <div class="genres">
+                {% for genre in movie.genres.all %}
+                <span class="genre-tag">{{ genre.name }}</span>
+                {% endfor %}
+            </div>
+            
+            <p class="description">{{ movie.description }}</p>
+            
+            {% if movie.director %}
+            <div class="detail-item">
+                <span class="label">Rejissor:</span>
+                <span class="value">{{ movie.director.name }}</span>
+            </div>
+            {% endif %}
+            
+            {% if movie.actors.all %}
+            <div class="detail-item">
+                <span class="label">Aktyor:</span>
+                <span class="value">
+                    {% for actor in movie.actors.all %}
+                    {{ actor.name }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                </span>
+            </div>
+            {% endif %}
+            
+            <div class="watch-progress">
+                <div class="progress-info">
+                    <span class="label">Ko'rish jarayoni:</span>
+                    <span class="progress-percent" id="watchProgressPercent">0%</span>
+                </div>
+                <div class="watch-progress-bar">
+                    <div class="watch-progress-filled" id="watchProgressFilled"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Similar Movies -->
+        {% if similar_movies %}
+        <div class="similar-movies">
+            <h3>O'xshash filmlar</h3>
+            <div class="similar-list">
+                {% for similar in similar_movies %}
+                <a href="/movie/{{ similar.id }}/" class="similar-item">
+                    <img src="{{ similar.poster.url }}" alt="{{ similar.title }}">
+                    <div class="similar-info">
+                        <h4>{{ similar.title }}</h4>
+                        <p>{{ similar.release_year }} • ⭐ {{ similar.rating }}</p>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+let player = null;
+let isPlaying = false;
+let currentSpeed = 1;
+let speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+let speedIndex = 2;
+let controlsTimeout = null;
+let watchProgressInterval = null;
+
+function initializePlayer() {
+    player = document.getElementById('moviePlayer');
+    if (!player) return;
+    
+    // Set initial progress from watch history
+    const savedProgress = {{ watch_history.progress|default:0 }};
+    if (savedProgress > 0) {
+        player.currentTime = savedProgress;
+    }
+    
+    // Update total time
+    document.getElementById('totalTime').textContent = formatTime(player.duration);
+    
+    // Start progress tracking
+    startProgressTracking();
+    
+    // Auto-hide controls
+    setupControlsAutoHide();
+    
+    // Update watch progress display
+    updateWatchProgress();
+}
+
+function togglePlayPause() {
+    if (!player) return;
+    
+    if (player.paused) {
+        player.play();
+        document.getElementById('playPauseIcon').className = 'fas fa-pause';
+        isPlaying = true;
+    } else {
+        player.pause();
+        document.getElementById('playPauseIcon').className = 'fas fa-play';
+        isPlaying = false;
+    }
+}
+
+function updateProgress() {
+    if (!player) return;
+    
+    const progress = (player.currentTime / player.duration) * 100;
+    document.getElementById('progressFilled').style.width = progress + '%';
+    document.getElementById('progressHandle').style.left = progress + '%';
+    document.getElementById('currentTime').textContent = formatTime(player.currentTime);
+    
+    // Update watch progress
+    updateWatchProgress();
+}
+
+function updateWatchProgress() {
+    if (!player || !player.duration) return;
+    
+    const progress = (player.currentTime / player.duration) * 100;
+    document.getElementById('watchProgressPercent').textContent = Math.round(progress) + '%';
+    document.getElementById('watchProgressFilled').style.width = progress + '%';
+}
+
+function seekTo(event) {
+    if (!player) return;
+    
+    const progressBar = event.currentTarget;
+    const rect = progressBar.getBoundingClientRect();
+    const percent = (event.clientX - rect.left) / rect.width;
+    player.currentTime = percent * player.duration;
+}
+
+function skipBackward() {
+    if (!player) return;
+    player.currentTime = Math.max(0, player.currentTime - 10);
+}
+
+function skipForward() {
+    if (!player) return;
+    player.currentTime = Math.min(player.duration, player.currentTime + 10);
+}
+
+function toggleMute() {
+    if (!player) return;
+    
+    player.muted = !player.muted;
+    const icon = document.getElementById('volumeIcon');
+    if (player.muted) {
+        icon.className = 'fas fa-volume-mute';
+    } else {
+        icon.className = 'fas fa-volume-up';
+    }
+}
+
+function changeVolume() {
+    if (!player) return;
+    
+    const volume = document.getElementById('volumeSlider').value;
+    player.volume = volume;
+    
+    const icon = document.getElementById('volumeIcon');
+    if (volume == 0) {
+        icon.className = 'fas fa-volume-mute';
+    } else if (volume < 0.5) {
+        icon.className = 'fas fa-volume-down';
+    } else {
+        icon.className = 'fas fa-volume-up';
+    }
+}
+
+function changePlaybackSpeed() {
+    if (!player) return;
+    
+    speedIndex = (speedIndex + 1) % speeds.length;
+    currentSpeed = speeds[speedIndex];
+    player.playbackRate = currentSpeed;
+    document.getElementById('speedDisplay').textContent = currentSpeed + 'x';
+}
+
+function toggleFullscreen() {
+    const container = document.querySelector('.video-player-wrapper');
+    
+    if (!document.fullscreenElement) {
+        container.requestFullscreen().then(() => {
+            document.getElementById('fullscreenIcon').className = 'fas fa-compress';
+        });
+    } else {
+        document.exitFullscreen().then(() => {
+            document.getElementById('fullscreenIcon').className = 'fas fa-expand';
+        });
+    }
+}
+
+function setupControlsAutoHide() {
+    const controls = document.getElementById('playerControls');
+    const container = document.querySelector('.video-player-wrapper');
+    
+    function showControls() {
+        controls.classList.add('visible');
+        clearTimeout(controlsTimeout);
+        controlsTimeout = setTimeout(() => {
+            if (isPlaying) {
+                controls.classList.remove('visible');
+            }
+        }, 3000);
+    }
+    
+    function hideControls() {
+        if (isPlaying) {
+            controls.classList.remove('visible');
+        }
+    }
+    
+    container.addEventListener('mousemove', showControls);
+    container.addEventListener('mouseleave', hideControls);
+    container.addEventListener('click', togglePlayPause);
+    
+    // Show controls initially
+    showControls();
+}
+
+function startProgressTracking() {
+    watchProgressInterval = setInterval(() => {
+        if (player && !player.paused) {
+            // Save progress every 5 seconds
+            saveWatchProgress();
+        }
+    }, 5000);
+}
+
+function saveWatchProgress() {
+    if (!player) return;
+    
+    fetch('/api/update-watch-progress/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            movie_id: {{ movie.id }},
+            progress: Math.floor(player.currentTime),
+            duration: Math.floor(player.duration)
+        })
+    });
+}
+
+function onVideoEnded() {
+    // Mark as completed
+    saveWatchProgress();
+    
+    // Show completion message
+    showNotification('Film tugadi! Rahmat ko\'rganingiz uchun.', 'success');
+    
+    // Redirect to movie detail after 3 seconds
+    setTimeout(() => {
+        window.location.href = '/movie/{{ movie.id }}/';
+    }, 3000);
+}
+
+function formatTime(seconds) {
+    if (isNaN(seconds)) return '0:00';
+    
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    
+    if (hours > 0) {
+        return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    } else {
+        return `${minutes}:${secs.toString().padStart(2, '0')}`;
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    if (!player) return;
+    
+    switch(e.code) {
+        case 'Space':
+            e.preventDefault();
+            togglePlayPause();
+            break;
+        case 'ArrowLeft':
+            e.preventDefault();
+            skipBackward();
+            break;
+        case 'ArrowRight':
+            e.preventDefault();
+            skipForward();
+            break;
+        case 'ArrowUp':
+            e.preventDefault();
+            player.volume = Math.min(1, player.volume + 0.1);
+            document.getElementById('volumeSlider').value = player.volume;
+            break;
+        case 'ArrowDown':
+            e.preventDefault();
+            player.volume = Math.max(0, player.volume - 0.1);
+            document.getElementById('volumeSlider').value = player.volume;
+            break;
+        case 'KeyM':
+            e.preventDefault();
+            toggleMute();
+            break;
+        case 'KeyF':
+            e.preventDefault();
+            toggleFullscreen();
+            break;
+    }
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+    if (watchProgressInterval) {
+        clearInterval(watchProgressInterval);
+    }
+    saveWatchProgress();
+});
+</script>
+
+<style>
+.player-container {
+    display: flex;
+    min-height: 100vh;
+    background: #000;
+    padding-top: 70px;
+}
+
+.video-player-wrapper {
+    flex: 1;
+    position: relative;
+    background: #000;
+}
+
+.video-player {
+    width: 100%;
+    height: 100vh;
+    position: relative;
+}
+
+.video-player video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.video-placeholder {
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1a1a1a, #2d2d2d);
+}
+
+.placeholder-content {
+    text-align: center;
+    color: white;
+}
+
+.placeholder-content i {
+    font-size: 5rem;
+    color: var(--primary-color);
+    margin-bottom: 2rem;
+}
+
+.placeholder-content h3 {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+}
+
+.placeholder-content p {
+    font-size: 1.2rem;
+    color: var(--text-secondary);
+    margin-bottom: 2rem;
+}
+
+.player-controls-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.7) 0%,
+        transparent 20%,
+        transparent 80%,
+        rgba(0,0,0,0.7) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.player-controls-overlay.visible {
+    opacity: 1;
+    pointer-events: all;
+}
+
+.controls-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 2rem;
+}
+
+.back-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: white;
+    text-decoration: none;
+    background: rgba(0,0,0,0.7);
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--border-radius);
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+}
+
+.back-btn:hover {
+    background: var(--primary-color);
+}
+
+.movie-info-overlay h2 {
+    color: white;
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.movie-meta-overlay {
+    display: flex;
+    gap: 1rem;
+    color: var(--text-secondary);
+}
+
+.controls-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+}
+
+.control-btn {
+    background: rgba(0,0,0,0.7);
+    border: none;
+    color: white;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.control-btn:hover {
+    background: var(--primary-color);
+    transform: scale(1.1);
+}
+
+.play-pause-btn {
+    width: 80px;
+    height: 80px;
+    font-size: 2rem;
+}
+
+.control-btn:not(.play-pause-btn) {
+    width: 60px;
+    height: 60px;
+    font-size: 1.2rem;
+}
+
+.control-btn span {
+    font-size: 0.7rem;
+    margin-top: 0.25rem;
+}
+
+.controls-bottom {
+    padding: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.progress-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.3);
+    border-radius: 3px;
+    cursor: pointer;
+    position: relative;
+}
+
+.progress-filled {
+    height: 100%;
+    background: var(--primary-color);
+    border-radius: 3px;
+    transition: width 0.1s ease;
+}
+
+.progress-handle {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 16px;
+    height: 16px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.progress-bar:hover .progress-handle {
+    opacity: 1;
+}
+
+.time-display {
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 500;
+    min-width: 100px;
+}
+
+.controls-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.controls-right .control-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+}
+
+.volume-slider {
+    width: 80px;
+}
+
+.volume-slider input {
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.3);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+}
+
+.movie-sidebar {
+    width: 400px;
+    background: var(--background-dark);
+    padding: 2rem;
+    overflow-y: auto;
+    border-left: 1px solid var(--border-color);
+}
+
+.movie-details h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.movie-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.movie-meta span {
+    background: rgba(255,255,255,0.1);
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--border-radius);
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+.genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.genre-tag {
+    background: var(--primary-color);
+    color: white;
+    padding: 0.3rem 0.8rem;
+    border-radius: 15px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.description {
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin-bottom: 2rem;
+}
+
+.detail-item {
+    display: flex;
+    margin-bottom: 1rem;
+}
+
+.detail-item .label {
+    width: 80px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.detail-item .value {
+    flex: 1;
+    color: var(--text-primary);
+}
+
+.watch-progress {
+    background: rgba(255,255,255,0.05);
+    border-radius: var(--border-radius);
+    padding: 1rem;
+    margin-bottom: 2rem;
+}
+
+.progress-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.progress-info .label {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.progress-percent {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.watch-progress-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.watch-progress-filled {
+    height: 100%;
+    background: var(--primary-color);
+    transition: width 0.3s ease;
+}
+
+.similar-movies h3 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.similar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.similar-item {
+    display: flex;
+    gap: 1rem;
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: var(--transition);
+    padding: 0.5rem;
+    border-radius: var(--border-radius);
+}
+
+.similar-item:hover {
+    background: rgba(255,255,255,0.05);
+}
+
+.similar-item img {
+    width: 60px;
+    height: 90px;
+    object-fit: cover;
+    border-radius: var(--border-radius);
+}
+
+.similar-info h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.similar-info p {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .player-container {
+        flex-direction: column;
+    }
+    
+    .movie-sidebar {
+        width: 100%;
+        max-height: 50vh;
+    }
+}
+
+@media (max-width: 768px) {
+    .controls-top {
+        padding: 1rem;
+    }
+    
+    .controls-center {
+        gap: 1rem;
+    }
+    
+    .play-pause-btn {
+        width: 60px;
+        height: 60px;
+        font-size: 1.5rem;
+    }
+    
+    .control-btn:not(.play-pause-btn) {
+        width: 45px;
+        height: 45px;
+        font-size: 1rem;
+    }
+    
+    .controls-bottom {
+        padding: 1rem;
+        flex-wrap: wrap;
+    }
+    
+    .movie-sidebar {
+        padding: 1rem;
+    }
+    
+    .volume-slider {
+        width: 60px;
+    }
+}
+</style>
+{% endblock %}

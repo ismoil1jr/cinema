@@ -1,0 +1,416 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Hero Carousel Section -->
+<section class="hero-carousel">
+    <div class="carousel-container">
+        <div class="carousel-track" id="heroCarousel">
+            {% for movie in featured_movies %}
+            <div class="carousel-slide" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('{{ movie.backdrop.url }}');">
+                <div class="slide-content">
+                    <div class="content-wrapper">
+                        <h1 class="slide-title">{{ movie.title }}</h1>
+                        <p class="slide-description">{{ movie.description|truncatewords:25 }}</p>
+                        <div class="slide-meta">
+                            <span class="rating">
+                                <i class="fas fa-star"></i>
+                                {{ movie.rating }}
+                            </span>
+                            <span class="year">{{ movie.release_year }}</span>
+                            <span class="duration">{{ movie.duration }} daqiqa</span>
+                            {% if movie.required_plan %}
+                                <span class="plan-badge plan-{{ movie.required_plan.name }}">
+                                    <i class="fas fa-crown"></i>
+                                    {{ movie.required_plan.get_name_display }}
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="slide-actions">
+                            <a href="/movie/{{ movie.id }}/" class="btn btn-primary">
+                                <i class="fas fa-play"></i>
+                                Tomosha qilish
+                            </a>
+                            <a href="/movie/{{ movie.id }}/" class="btn btn-secondary">
+                                <i class="fas fa-info-circle"></i>
+                                Batafsil
+                            </a>
+                            <button class="btn btn-icon" onclick="addToWatchlist({{ movie.id }})">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            
+            {% for series in featured_series %}
+            <div class="carousel-slide" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('{{ series.backdrop.url }}');">
+                <div class="slide-content">
+                    <div class="content-wrapper">
+                        <div class="content-type">
+                            <i class="fas fa-tv"></i>
+                            Serial
+                        </div>
+                        <h1 class="slide-title">{{ series.title }}</h1>
+                        <p class="slide-description">{{ series.description|truncatewords:25 }}</p>
+                        <div class="slide-meta">
+                            <span class="rating">
+                                <i class="fas fa-star"></i>
+                                {{ series.rating }}
+                            </span>
+                            <span class="year">{{ series.release_year }}</span>
+                            <span class="episodes">{{ series.total_episodes }} qism</span>
+                            {% if series.required_plan %}
+                                <span class="plan-badge plan-{{ series.required_plan.name }}">
+                                    <i class="fas fa-crown"></i>
+                                    {{ series.required_plan.get_name_display }}
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="slide-actions">
+                            <a href="/series/{{ series.id }}/" class="btn btn-primary">
+                                <i class="fas fa-play"></i>
+                                Tomosha qilish
+                            </a>
+                            <a href="/series/{{ series.id }}/" class="btn btn-secondary">
+                                <i class="fas fa-info-circle"></i>
+                                Batafsil
+                            </a>
+                            <button class="btn btn-icon" onclick="addToSeriesWatchlist({{ series.id }})">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Carousel Controls -->
+        <button class="carousel-btn carousel-prev" onclick="prevSlide()">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+        <button class="carousel-btn carousel-next" onclick="nextSlide()">
+            <i class="fas fa-chevron-right"></i>
+        </button>
+        
+        <!-- Carousel Indicators -->
+        <div class="carousel-indicators">
+            {% for movie in featured_movies %}
+                <button class="indicator {% if forloop.first %}active{% endif %}" onclick="goToSlide({{ forloop.counter0 }})"></button>
+            {% endfor %}
+            {% for series in featured_series %}
+                <button class="indicator" onclick="goToSlide({{ forloop.counter0|add:featured_movies|length }})"></button>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Content Sections -->
+<div class="content-sections">
+    <!-- Trending Movies -->
+    {% if trending_movies %}
+    <section class="content-row">
+        <div class="row-header">
+            <h2 class="row-title">
+                <i class="fas fa-fire"></i>
+                Mashhur filmlar
+            </h2>
+            <a href="/browse/" class="view-all">
+                Barchasini ko'rish
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="content-slider">
+            <div class="content-list" id="trending-movies">
+                {% for movie in trending_movies %}
+                <div class="content-card" onclick="window.location.href='/movie/{{ movie.id }}/'">
+                    <div class="card-image">
+                        <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" loading="lazy">
+                        <div class="card-overlay">
+                            <div class="overlay-content">
+                                <h3>{{ movie.title }}</h3>
+                                <div class="card-meta">
+                                    <span class="rating">
+                                        <i class="fas fa-star"></i>
+                                        {{ movie.rating }}
+                                    </span>
+                                    <span class="year">{{ movie.release_year }}</span>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn play-btn" onclick="event.stopPropagation(); playMovie({{ movie.id }})">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button class="action-btn add-btn" onclick="event.stopPropagation(); addToWatchlist({{ movie.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="action-btn like-btn" onclick="event.stopPropagation(); likeMovie({{ movie.id }})">
+                                        <i class="fas fa-thumbs-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% if movie.required_plan %}
+                            <div class="plan-indicator plan-{{ movie.required_plan.name }}">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="slider-btn prev" onclick="slideLeft('trending-movies')">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button class="slider-btn next" onclick="slideRight('trending-movies')">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Trending Series -->
+    {% if trending_series %}
+    <section class="content-row">
+        <div class="row-header">
+            <h2 class="row-title">
+                <i class="fas fa-tv"></i>
+                Mashhur seriallar
+            </h2>
+            <a href="/browse/?type=series" class="view-all">
+                Barchasini ko'rish
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="content-slider">
+            <div class="content-list" id="trending-series">
+                {% for series in trending_series %}
+                <div class="content-card" onclick="window.location.href='/series/{{ series.id }}/'">
+                    <div class="card-image">
+                        <img src="{{ series.poster.url }}" alt="{{ series.title }}" loading="lazy">
+                        <div class="card-overlay">
+                            <div class="overlay-content">
+                                <h3>{{ series.title }}</h3>
+                                <div class="card-meta">
+                                    <span class="rating">
+                                        <i class="fas fa-star"></i>
+                                        {{ series.rating }}
+                                    </span>
+                                    <span class="episodes">{{ series.total_episodes }} qism</span>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn play-btn" onclick="event.stopPropagation(); playSeries({{ series.id }})">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button class="action-btn add-btn" onclick="event.stopPropagation(); addToSeriesWatchlist({{ series.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="action-btn like-btn" onclick="event.stopPropagation(); likeSeries({{ series.id }))">
+                                        <i class="fas fa-thumbs-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% if series.required_plan %}
+                            <div class="plan-indicator plan-{{ series.required_plan.name }}">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="slider-btn prev" onclick="slideLeft('trending-series')">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button class="slider-btn next" onclick="slideRight('trending-series')">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Action Movies -->
+    {% if action_movies %}
+    <section class="content-row">
+        <div class="row-header">
+            <h2 class="row-title">
+                <i class="fas fa-fist-raised"></i>
+                Jangovar filmlar
+            </h2>
+            <a href="/browse/?genre=Action" class="view-all">
+                Barchasini ko'rish
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="content-slider">
+            <div class="content-list" id="action-movies">
+                {% for movie in action_movies %}
+                <div class="content-card" onclick="window.location.href='/movie/{{ movie.id }}/'">
+                    <div class="card-image">
+                        <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" loading="lazy">
+                        <div class="card-overlay">
+                            <div class="overlay-content">
+                                <h3>{{ movie.title }}</h3>
+                                <div class="card-meta">
+                                    <span class="rating">
+                                        <i class="fas fa-star"></i>
+                                        {{ movie.rating }}
+                                    </span>
+                                    <span class="year">{{ movie.release_year }}</span>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn play-btn" onclick="event.stopPropagation(); playMovie({{ movie.id }})">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button class="action-btn add-btn" onclick="event.stopPropagation(); addToWatchlist({{ movie.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="action-btn like-btn" onclick="event.stopPropagation(); likeMovie({{ movie.id }})">
+                                        <i class="fas fa-thumbs-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% if movie.required_plan %}
+                            <div class="plan-indicator plan-{{ movie.required_plan.name }}">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="slider-btn prev" onclick="slideLeft('action-movies')">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button class="slider-btn next" onclick="slideRight('action-movies')">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Comedy Movies -->
+    {% if comedy_movies %}
+    <section class="content-row">
+        <div class="row-header">
+            <h2 class="row-title">
+                <i class="fas fa-laugh"></i>
+                Komediya filmlar
+            </h2>
+            <a href="/browse/?genre=Comedy" class="view-all">
+                Barchasini ko'rish
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="content-slider">
+            <div class="content-list" id="comedy-movies">
+                {% for movie in comedy_movies %}
+                <div class="content-card" onclick="window.location.href='/movie/{{ movie.id }}/'">
+                    <div class="card-image">
+                        <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" loading="lazy">
+                        <div class="card-overlay">
+                            <div class="overlay-content">
+                                <h3>{{ movie.title }}</h3>
+                                <div class="card-meta">
+                                    <span class="rating">
+                                        <i class="fas fa-star"></i>
+                                        {{ movie.rating }}
+                                    </span>
+                                    <span class="year">{{ movie.release_year }}</span>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn play-btn" onclick="event.stopPropagation(); playMovie({{ movie.id }})">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button class="action-btn add-btn" onclick="event.stopPropagation(); addToWatchlist({{ movie.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="action-btn like-btn" onclick="event.stopPropagation(); likeMovie({{ movie.id }})">
+                                        <i class="fas fa-thumbs-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% if movie.required_plan %}
+                            <div class="plan-indicator plan-{{ movie.required_plan.name }}">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="slider-btn prev" onclick="slideLeft('comedy-movies')">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button class="slider-btn next" onclick="slideRight('comedy-movies')">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Drama Movies -->
+    {% if drama_movies %}
+    <section class="content-row">
+        <div class="row-header">
+            <h2 class="row-title">
+                <i class="fas fa-theater-masks"></i>
+                Drama filmlar
+            </h2>
+            <a href="/browse/?genre=Drama" class="view-all">
+                Barchasini ko'rish
+                <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+        <div class="content-slider">
+            <div class="content-list" id="drama-movies">
+                {% for movie in drama_movies %}
+                <div class="content-card" onclick="window.location.href='/movie/{{ movie.id }}/'">
+                    <div class="card-image">
+                        <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" loading="lazy">
+                        <div class="card-overlay">
+                            <div class="overlay-content">
+                                <h3>{{ movie.title }}</h3>
+                                <div class="card-meta">
+                                    <span class="rating">
+                                        <i class="fas fa-star"></i>
+                                        {{ movie.rating }}
+                                    </span>
+                                    <span class="year">{{ movie.release_year }}</span>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="action-btn play-btn" onclick="event.stopPropagation(); playMovie({{ movie.id }})">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button class="action-btn add-btn" onclick="event.stopPropagation(); addToWatchlist({{ movie.id }})">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="action-btn like-btn" onclick="event.stopPropagation(); likeMovie({{ movie.id }})">
+                                        <i class="fas fa-thumbs-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% if movie.required_plan %}
+                            <div class="plan-indicator plan-{{ movie.required_plan.name }}">
+                                <i class="fas fa-crown"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="slider-btn prev" onclick="slideLeft('drama-movies')">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <button class="slider-btn next" onclick="slideRight('drama-movies')">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

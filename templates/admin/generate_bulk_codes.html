@@ -1,0 +1,105 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block extrahead %}{{ block.super }}
+<style>
+    .form-row {
+        margin-bottom: 15px;
+    }
+    .form-row label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+    .form-row input, .form-row select {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+    }
+    .form-row .help-text {
+        color: #666;
+        font-size: 12px;
+        margin-top: 5px;
+    }
+    .submit-row {
+        margin-top: 20px;
+    }
+    .submit-row input {
+        padding: 10px 15px;
+        background-color: #417690;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+    .submit-row input:hover {
+        background-color: #2b5470;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1>Ommaviy promokodlar yaratish</h1>
+    <p>Bu sahifa orqali bir vaqtning o'zida ko'p miqdorda promokodlar yaratishingiz mumkin.</p>
+    
+    <form method="post">
+        {% csrf_token %}
+        
+        <div class="form-row">
+            <label for="prefix">Prefiks (ixtiyoriy):</label>
+            <input type="text" id="prefix" name="prefix" placeholder="Masalan: KINOBOX-">
+            <p class="help-text">Barcha kodlar oldiga qo'shiladigan prefiks. Bo'sh qoldirilsa, faqat tasodifiy belgilar ishlatiladi.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="count">Kodlar soni:</label>
+            <input type="number" id="count" name="count" value="10" min="1" max="1000">
+            <p class="help-text">Bir vaqtda yaratilishi kerak bo'lgan promokodlar soni.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="discount">Chegirma foizi:</label>
+            <input type="number" id="discount" name="discount" value="100" min="1" max="100">
+            <p class="help-text">Promokod orqali beriladigan chegirma foizi. 100% - to'liq bepul.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="promo_type">Promokod turi:</label>
+            <select id="promo_type" name="promo_type">
+                {% for value, label in promo_types %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <p class="help-text">Promokod qanday maqsadda ishlatilishi.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="platform">Platforma:</label>
+            <select id="platform" name="platform">
+                {% for value, label in platforms %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <p class="help-text">Promokod qaysi ijtimoiy tarmoq uchun mo'ljallangani.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="usage_limit">Ishlatish limiti (ixtiyoriy):</label>
+            <input type="number" id="usage_limit" name="usage_limit" placeholder="Bo'sh qoldirilsa - cheksiz">
+            <p class="help-text">Har bir promokod necha marta ishlatilishi mumkinligi. Bo'sh qoldirilsa - cheksiz.</p>
+        </div>
+        
+        <div class="form-row">
+            <label for="expires_days">Amal qilish muddati (kunlarda, ixtiyoriy):</label>
+            <input type="number" id="expires_days" name="expires_days" placeholder="Bo'sh qoldirilsa - muddatsiz">
+            <p class="help-text">Promokod necha kun amal qilishi. Bo'sh qoldirilsa - muddatsiz.</p>
+        </div>
+        
+        <div class="submit-row">
+            <input type="submit" value="Promokodlarni yaratish">
+        </div>
+    </form>
+</div>
+{% endblock %}

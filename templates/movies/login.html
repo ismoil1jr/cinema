@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block title %}Kirish - KinoBox.uz{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-box">
+        <h1>KinoBox.uz ga kirish</h1>
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+            <div class="form-group">
+                <input type="text" name="username" placeholder="Foydalanuvchi nomi" required>
+            </div>
+            <div class="form-group">
+                <input type="password" name="password" placeholder="Parol" required>
+            </div>
+            <button type="submit" class="auth-btn">Kirish</button>
+        </form>
+        <div class="auth-footer">
+            <p>Hisobingiz yo'qmi? <a href="/register/">Ro'yxatdan o'ting</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

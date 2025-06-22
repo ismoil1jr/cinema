@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}KinoBox.uz - O'zbekistondagi eng yaxshi streaming platformasi{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Messages -->
+    {% if messages %}
+    <div class="messages-container">
+        {% for message in messages %}
+        <div class="message message-{{ message.tags }}">
+            <div class="message-content">
+                <i class="fas fa-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% elif message.tags == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+                <span>{{ message }}</span>
+            </div>
+            <button class="message-close"><i class="fas fa-times"></i></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-left">
+                <a href="/" class="logo">
+                    <div class="logo-icon">
+                        <i class="fas fa-play"></i>
+                    </div>
+                    <span class="logo-text">KinoBox</span>
+                    <span class="logo-domain">.uz</span>
+                </a>
+                <ul class="nav-menu">
+                    <li><a href="/"><i class="fas fa-home"></i> Bosh sahifa</a></li>
+                    <li><a href="/browse/"><i class="fas fa-film"></i> Filmlar</a></li>
+                    <li><a href="/browse/?type=series"><i class="fas fa-tv"></i> Seriallar</a></li>
+                    <li class="dropdown">
+                        <a href="#"><i class="fas fa-list"></i> Janrlar <i class="fas fa-chevron-down"></i></a>
+                        <div class="dropdown-content">
+                            <a href="/browse/?genre=Action">Jangovar</a>
+                            <a href="/browse/?genre=Comedy">Komediya</a>
+                            <a href="/browse/?genre=Drama">Drama</a>
+                            <a href="/browse/?genre=Horror">Qo'rqinchli</a>
+                            <a href="/browse/?genre=Sci-Fi">Fantastika</a>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+            <div class="nav-right">
+                <div class="search-container">
+                    <form action="/search/" method="get" class="search-form">
+                        <div class="search-box">
+                            <input type="text" name="q" placeholder="Qidirish..." value="{{ request.GET.q }}">
+                            <button type="submit" class="search-btn">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                {% if user.is_authenticated %}
+                    <div class="user-menu">
+                        <div class="user-info">
+                            <div class="user-avatar">
+                                {% if user.userprofile.avatar %}
+                                    <img src="{{ user.userprofile.avatar.url }}" alt="Avatar">
+                                {% else %}
+                                    <div class="avatar-placeholder">
+                                        <i class="fas fa-user"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="user-details">
+                                <span class="username">{{ user.username }}</span>
+                                {% if user.userprofile.subscription_plan %}
+                                    <span class="subscription-badge subscription-{{ user.userprofile.subscription_plan.name }}">
+                                        <i class="fas fa-crown"></i>
+                                        {{ user.userprofile.subscription_plan.get_name_display }}
+                                    </span>
+                                {% else %}
+                                    <span class="no-subscription">
+                                        <i class="fas fa-exclamation-triangle"></i>
+                                        Obuna yo'q
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="dropdown-menu">
+                            <a href="/profile/"><i class="fas fa-user-circle"></i> Profil</a>
+                            <a href="/subscription-plans/"><i class="fas fa-crown"></i> Obuna</a>
+                            <a href="/profile/#watchlist"><i class="fas fa-heart"></i> Sevimlilar</a>
+                            <div class="dropdown-divider"></div>
+                            <a href="/logout/" class="logout-link"><i class="fas fa-sign-out-alt"></i> Chiqish</a>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="auth-buttons">
+                        <a href="/login/" class="login-btn">
+                            <i class="fas fa-sign-in-alt"></i>
+                            Kirish
+                        </a>
+                        <a href="/register/" class="register-btn">
+                            <i class="fas fa-user-plus"></i>
+                            Ro'yxatdan o'tish
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-section">
+                <div class="footer-logo">
+                    <div class="logo-icon">
+                        <i class="fas fa-play"></i>
+                    </div>
+                    <span class="logo-text">KinoBox.uz</span>
+                </div>
+                <p>O'zbekistondagi eng yaxshi streaming platformasi. Minglab filmlar va seriallar sizni kutmoqda!</p>
+                <div class="social-links">
+                    <a href="#" aria-label="Telegram"><i class="fab fa-telegram"></i></a>
+                    <a href="#" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                    <a href="#" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+                    <a href="#" aria-label="Facebook"><i class="fab fa-facebook"></i></a>
+                </div>
+            </div>
+            <div class="footer-section">
+                <h4>Kategoriyalar</h4>
+                <ul>
+                    <li><a href="/browse/?genre=Action">Jangovar filmlar</a></li>
+                    <li><a href="/browse/?genre=Comedy">Komediya</a></li>
+                    <li><a href="/browse/?genre=Drama">Drama</a></li>
+                    <li><a href="/browse/?genre=Horror">Qo'rqinchli</a></li>
+                    <li><a href="/browse/?type=series">Seriallar</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Obuna rejalari</h4>
+                <ul>
+                    <li><a href="/subscription-plans/">Start - Bepul</a></li>
+                    <li><a href="/subscription-plans/">Lite - 15,000 so'm</a></li>
+                    <li><a href="/subscription-plans/">Pro - 25,000 so'm</a></li>
+                    <li><a href="/subscription-plans/">Premium - 35,000 so'm</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Yordam</h4>
+                <ul>
+                    <li><a href="#">Tez-tez so'raladigan savollar</a></li>
+                    <li><a href="#">Aloqa</a></li>
+                    <li><a href="#">Qo'llab-quvvatlash</a></li>
+                    <li><a href="#">Promokodlar</a></li>
+                    <li><a href="#">Maxfiylik siyosati</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2024 KinoBox.uz. Barcha huquqlar himoyalangan.</p>
+            <p>O'zbekiston Respublikasida ro'yxatdan o'tgan streaming platformasi</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

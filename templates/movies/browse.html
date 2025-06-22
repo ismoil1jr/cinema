@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Filmlar - KinoBox.uz{% endblock %}
+
+{% block content %}
+<div class="browse-container">
+    <div class="browse-header">
+        <h1>Filmlar</h1>
+        <div class="genre-filters">
+            <a href="/browse/" class="filter-btn {% if not selected_genre %}active{% endif %}">Barchasi</a>
+            {% for genre in genres %}
+            <a href="/browse/?genre={{ genre.name }}" class="filter-btn {% if selected_genre == genre.name %}active{% endif %}">
+                {{ genre.name }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="movies-grid">
+        {% for movie in movies %}
+        <div class="grid-movie-card" onclick="openMovie({{ movie.id }})">
+            <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" class="grid-poster">
+            <div class="grid-overlay">
+                <h3>{{ movie.title }}</h3>
+                <p>⭐ {{ movie.rating }} • {{ movie.release_year }}</p>
+                <div class="grid-actions">
+                    <button class="play-small">▶️</button>
+                    <button class="add-list">➕</button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

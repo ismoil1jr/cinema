@@ -1,0 +1,740 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ series.title }} - S{{ episode.season }}E{{ episode.episode_number }} - KinoBox.uz{% endblock %}
+
+{% block content %}
+<div class="player-container">
+    <!-- Video Player -->
+    <div class="video-player-wrapper">
+        <div class="video-player">
+            {% if episode.video_url %}
+                <video 
+                    id="episodePlayer" 
+                    controls 
+                    autoplay 
+                    preload="metadata"
+                    poster="{% if episode.thumbnail %}{{ episode.thumbnail.url }}{% else %}{{ series.backdrop.url }}{% endif %}"
+                    onloadedmetadata="initializePlayer()"
+                    ontimeupdate="updateProgress()"
+                    onended="onVideoEnded()"
+                >
+                    <source src="{{ episode.video_url }}" type="video/mp4">
+                    <p>Sizning brauzeringiz video formatini qo'llab-quvvatlamaydi.</p>
+                </video>
+            {% else %}
+                <div class="video-placeholder">
+                    <div class="placeholder-content">
+                        <i class="fas fa-play-circle"></i>
+                        <h3>Video hali yuklanmagan</h3>
+                        <p>Bu qism uchun video fayl hali qo'shilmagan. Tez orada qo'shiladi!</p>
+                        <a href="/series/{{ series.id }}/" class="btn btn-primary">
+                            <i class="fas fa-arrow-left"></i>
+                            Serial sahifasiga qaytish
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Player Controls Overlay -->
+        <div class="player-controls-overlay" id="playerControls">
+            <div class="controls-top">
+                <a href="/series/{{ series.id }}/" class="back-btn">
+                    <i class="fas fa-arrow-left"></i>
+                    Orqaga
+                </a>
+                <div class="episode-info-overlay">
+                    <h2>{{ series.title }}</h2>
+                    <h3>S{{ episode.season }}E{{ episode.episode_number }}: {{ episode.title }}</h3>
+                    <div class="episode-meta-overlay">
+                        <span>{{ episode.duration }} daqiqa</span>
+                        <span>{{ episode.season }}-mavsum</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls-center">
+                <button class="control-btn" onclick="skipBackward()">
+                    <i class="fas fa-backward"></i>
+                    <span>10s</span>
+                </button>
+                <button class="control-btn play-pause-btn" onclick="togglePlayPause()">
+                    <i class="fas fa-play" id="playPauseIcon"></i>
+                </button>
+                <button class="control-btn" onclick="skipForward()">
+                    <i class="fas fa-forward"></i>
+                    <span>10s</span>
+                </button>
+            </div>
+            
+            <div class="controls-bottom">
+                <div class="progress-container">
+                    <div class="progress-bar" onclick="seekTo(event)">
+                        <div class="progress-filled" id="progressFilled"></div>
+                        <div class="progress-handle" id="progressHandle"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span>
+                        <span>/</span>
+                        <span id="totalTime">0:00</span>
+                    </div>
+                </div>
+                
+                <div class="controls-right">
+                    <button class="control-btn" onclick="toggleMute()">
+                        <i class="fas fa-volume-up" id="volumeIcon"></i>
+                    </button>
+                    <div class="volume-slider">
+                        <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="1" onchange="changeVolume()">
+                    </div>
+                    <button class="control-btn" onclick="changePlaybackSpeed()">
+                        <span id="speedDisplay">1x</span>
+                    </button>
+                    <button class="control-btn" onclick="toggleFullscreen()">
+                        <i class="fas fa-expand" id="fullscreenIcon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Episode Navigation -->
+        <div class="episode-navigation">
+            {% if prev_episode %}
+            <a href="/episode/{{ prev_episode.id }}/play/" class="nav-btn prev-btn">
+                <i class="fas fa-chevron-left"></i>
+                <div class="nav-info">
+                    <span class="nav-label">Oldingi qism</span>
+                    <span class="nav-title">S{{ prev_episode.season }}E{{ prev_episode.episode_number }}</span>
+                </div>
+            </a>
+            {% endif %}
+            
+            {% if next_episode %}
+            <a href="/episode/{{ next_episode.id }}/play/" class="nav-btn next-btn">
+                <div class="nav-info">
+                    <span class="nav-label">Keyingi qism</span>
+                    <span class="nav-title">S{{ next_episode.season }}E{{ next_episode.episode_number }}</span>
+                </div>
+                <i class="fas fa-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Episode Sidebar -->
+    <div class="episode-sidebar">
+        <div class="episode-details">
+            <h1>{{ series.title }}</h1>
+            <h2>S{{ episode.season }}E{{ episode.episode_number }}: {{ episode.title }}</h2>
+            
+            <div class="episode-meta">
+                <span class="duration">{{ episode.duration }} daqiqa</span>
+                <span class="season">{{ episode.season }}-mavsum</span>
+            </div>
+            
+            {% if episode.description %}
+            <p class="description">{{ episode.description }}</p>
+            {% endif %}
+            
+            <div class="watch-progress">
+                <div class="progress-info">
+                    <span class="label">Ko'rish jarayoni:</span>
+                    <span class="progress-percent" id="watchProgressPercent">0%</span>
+                </div>
+                <div class="watch-progress-bar">
+                    <div class="watch-progress-filled" id="watchProgressFilled"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Episodes List -->
+        <div class="episodes-list">
+            <h3>{{ current_season }}-mavsum qismlari</h3>
+            <div class="season-episodes">
+                {% for ep in seasons_data|lookup:current_season %}
+                <a href="/episode/{{ ep.id }}/play/" class="episode-item {% if ep.id == episode.id %}active{% endif %}">
+                    <div class="episode-number">{{ ep.episode_number }}</div>
+                    <div class="episode-info">
+                        <h4>{{ ep.title }}</h4>
+                        <p>{{ ep.duration }} daqiqa</p>
+                        {% if ep.description %}
+                        <p class="episode-desc">{{ ep.description|truncatewords:15 }}</p>
+                        {% endif %}
+                    </div>
+                    {% if ep.thumbnail %}
+                    <img src="{{ ep.thumbnail.url }}" alt="{{ ep.title }}" class="episode-thumb">
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            
+            <!-- Other Seasons -->
+            {% for season, episodes in seasons_data.items %}
+                {% if season != current_season %}
+                <div class="other-season">
+                    <h4>{{ season }}-mavsum ({{ episodes|length }} qism)</h4>
+                    <div class="season-episodes-compact">
+                        {% for ep in episodes %}
+                        <a href="/episode/{{ ep.id }}/play/" class="episode-compact">
+                            <span class="ep-num">{{ ep.episode_number }}</span>
+                            <span class="ep-title">{{ ep.title|truncatewords:3 }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+let player = null;
+let isPlaying = false;
+let currentSpeed = 1;
+let speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+let speedIndex = 2;
+let controlsTimeout = null;
+let watchProgressInterval = null;
+let autoplayNext = true;
+
+function initializePlayer() {
+    player = document.getElementById('episodePlayer');
+    if (!player) return;
+    
+    // Set initial progress from watch history
+    const savedProgress = {{ watch_history.progress|default:0 }};
+    if (savedProgress > 0) {
+        player.currentTime = savedProgress;
+    }
+    
+    // Update total time
+    document.getElementById('totalTime').textContent = formatTime(player.duration);
+    
+    // Start progress tracking
+    startProgressTracking();
+    
+    // Auto-hide controls
+    setupControlsAutoHide();
+    
+    // Update watch progress display
+    updateWatchProgress();
+}
+
+function togglePlayPause() {
+    if (!player) return;
+    
+    if (player.paused) {
+        player.play();
+        document.getElementById('playPauseIcon').className = 'fas fa-pause';
+        isPlaying = true;
+    } else {
+        player.pause();
+        document.getElementById('playPauseIcon').className = 'fas fa-play';
+        isPlaying = false;
+    }
+}
+
+function updateProgress() {
+    if (!player) return;
+    
+    const progress = (player.currentTime / player.duration) * 100;
+    document.getElementById('progressFilled').style.width = progress + '%';
+    document.getElementById('progressHandle').style.left = progress + '%';
+    document.getElementById('currentTime').textContent = formatTime(player.currentTime);
+    
+    // Update watch progress
+    updateWatchProgress();
+}
+
+function updateWatchProgress() {
+    if (!player || !player.duration) return;
+    
+    const progress = (player.currentTime / player.duration) * 100;
+    document.getElementById('watchProgressPercent').textContent = Math.round(progress) + '%';
+    document.getElementById('watchProgressFilled').style.width = progress + '%';
+}
+
+function seekTo(event) {
+    if (!player) return;
+    
+    const progressBar = event.currentTarget;
+    const rect = progressBar.getBoundingClientRect();
+    const percent = (event.clientX - rect.left) / rect.width;
+    player.currentTime = percent * player.duration;
+}
+
+function skipBackward() {
+    if (!player) return;
+    player.currentTime = Math.max(0, player.currentTime - 10);
+}
+
+function skipForward() {
+    if (!player) return;
+    player.currentTime = Math.min(player.duration, player.currentTime + 10);
+}
+
+function toggleMute() {
+    if (!player) return;
+    
+    player.muted = !player.muted;
+    const icon = document.getElementById('volumeIcon');
+    if (player.muted) {
+        icon.className = 'fas fa-volume-mute';
+    } else {
+        icon.className = 'fas fa-volume-up';
+    }
+}
+
+function changeVolume() {
+    if (!player) return;
+    
+    const volume = document.getElementById('volumeSlider').value;
+    player.volume = volume;
+    
+    const icon = document.getElementById('volumeIcon');
+    if (volume == 0) {
+        icon.className = 'fas fa-volume-mute';
+    } else if (volume < 0.5) {
+        icon.className = 'fas fa-volume-down';
+    } else {
+        icon.className = 'fas fa-volume-up';
+    }
+}
+
+function changePlaybackSpeed() {
+    if (!player) return;
+    
+    speedIndex = (speedIndex + 1) % speeds.length;
+    currentSpeed = speeds[speedIndex];
+    player.playbackRate = currentSpeed;
+    document.getElementById('speedDisplay').textContent = currentSpeed + 'x';
+}
+
+function toggleFullscreen() {
+    const container = document.querySelector('.video-player-wrapper');
+    
+    if (!document.fullscreenElement) {
+        container.requestFullscreen().then(() => {
+            document.getElementById('fullscreenIcon').className = 'fas fa-compress';
+        });
+    } else {
+        document.exitFullscreen().then(() => {
+            document.getElementById('fullscreenIcon').className = 'fas fa-expand';
+        });
+    }
+}
+
+function setupControlsAutoHide() {
+    const controls = document.getElementById('playerControls');
+    const container = document.querySelector('.video-player-wrapper');
+    
+    function showControls() {
+        controls.classList.add('visible');
+        clearTimeout(controlsTimeout);
+        controlsTimeout = setTimeout(() => {
+            if (isPlaying) {
+                controls.classList.remove('visible');
+            }
+        }, 3000);
+    }
+    
+    function hideControls() {
+        if (isPlaying) {
+            controls.classList.remove('visible');
+        }
+    }
+    
+    container.addEventListener('mousemove', showControls);
+    container.addEventListener('mouseleave', hideControls);
+    container.addEventListener('click', togglePlayPause);
+    
+    // Show controls initially
+    showControls();
+}
+
+function startProgressTracking() {
+    watchProgressInterval = setInterval(() => {
+        if (player && !player.paused) {
+            // Save progress every 5 seconds
+            saveWatchProgress();
+        }
+    }, 5000);
+}
+
+function saveWatchProgress() {
+    if (!player) return;
+    
+    fetch('/api/update-watch-progress/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            episode_id: {{ episode.id }},
+            progress: Math.floor(player.currentTime),
+            duration: Math.floor(player.duration)
+        })
+    });
+}
+
+function onVideoEnded() {
+    // Mark as completed
+    saveWatchProgress();
+    
+    {% if next_episode %}
+    if (autoplayNext) {
+        showNotification('Keyingi qism 5 soniyada boshlanadi...', 'info');
+        setTimeout(() => {
+            window.location.href = '/episode/{{ next_episode.id }}/play/';
+        }, 5000);
+    } else {
+        showNotification('Qism tugadi!', 'success');
+    }
+    {% else %}
+    showNotification('Serial tugadi! Rahmat ko\'rganingiz uchun.', 'success');
+    setTimeout(() => {
+        window.location.href = '/series/{{ series.id }}/';
+    }, 3000);
+    {% endif %}
+}
+
+function formatTime(seconds) {
+    if (isNaN(seconds)) return '0:00';
+    
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    
+    if (hours > 0) {
+        return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    } else {
+        return `${minutes}:${secs.toString().padStart(2, '0')}`;
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    if (!player) return;
+    
+    switch(e.code) {
+        case 'Space':
+            e.preventDefault();
+            togglePlayPause();
+            break;
+        case 'ArrowLeft':
+            e.preventDefault();
+            skipBackward();
+            break;
+        case 'ArrowRight':
+            e.preventDefault();
+            skipForward();
+            break;
+        case 'ArrowUp':
+            e.preventDefault();
+            player.volume = Math.min(1, player.volume + 0.1);
+            document.getElementById('volumeSlider').value = player.volume;
+            break;
+        case 'ArrowDown':
+            e.preventDefault();
+            player.volume = Math.max(0, player.volume - 0.1);
+            document.getElementById('volumeSlider').value = player.volume;
+            break;
+        case 'KeyM':
+            e.preventDefault();
+            toggleMute();
+            break;
+        case 'KeyF':
+            e.preventDefault();
+            toggleFullscreen();
+            break;
+        case 'KeyN':
+            {% if next_episode %}
+            e.preventDefault();
+            window.location.href = '/episode/{{ next_episode.id }}/play/';
+            {% endif %}
+            break;
+        case 'KeyP':
+            {% if prev_episode %}
+            e.preventDefault();
+            window.location.href = '/episode/{{ prev_episode.id }}/play/';
+            {% endif %}
+            break;
+    }
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+    if (watchProgressInterval) {
+        clearInterval(watchProgressInterval);
+    }
+    saveWatchProgress();
+});
+</script>
+
+<style>
+/* Episode player specific styles */
+.episode-info-overlay h2 {
+    color: white;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.episode-info-overlay h3 {
+    color: var(--primary-color);
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.episode-meta-overlay {
+    display: flex;
+    gap: 1rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.episode-navigation {
+    position: absolute;
+    bottom: 100px;
+    left: 2rem;
+    right: 2rem;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.nav-btn {
+    background: rgba(0,0,0,0.8);
+    color: white;
+    text-decoration: none;
+    padding: 1rem;
+    border-radius: var(--border-radius);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+    pointer-events: all;
+    opacity: 0;
+    transform: translateY(20px);
+}
+
+.nav-btn:hover {
+    background: var(--primary-color);
+    transform: translateY(0);
+}
+
+.player-controls-overlay.visible ~ .episode-navigation .nav-btn {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.nav-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.nav-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.nav-title {
+    font-weight: 600;
+}
+
+.episode-sidebar {
+    width: 400px;
+    background: var(--background-dark);
+    padding: 2rem;
+    overflow-y: auto;
+    border-left: 1px solid var(--border-color);
+}
+
+.episode-details h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+}
+
+.episode-details h2 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--primary-color);
+}
+
+.episode-meta {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.episode-meta span {
+    background: rgba(255,255,255,0.1);
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--border-radius);
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+.episodes-list h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+
+.season-episodes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.episode-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    border-radius: var(--border-radius);
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: var(--transition);
+    border: 1px solid transparent;
+}
+
+.episode-item:hover {
+    background: rgba(255,255,255,0.05);
+    border-color: var(--primary-color);
+}
+
+.episode-item.active {
+    background: rgba(229, 9, 20, 0.1);
+    border-color: var(--primary-color);
+}
+
+.episode-number {
+    width: 30px;
+    height: 30px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.episode-item.active .episode-number {
+    background: var(--primary-color);
+    color: white;
+}
+
+.episode-info {
+    flex: 1;
+}
+
+.episode-info h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.episode-info p {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.episode-desc {
+    margin-top: 0.25rem;
+    line-height: 1.4;
+}
+
+.episode-thumb {
+    width: 60px;
+    height: 35px;
+    object-fit: cover;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.other-season {
+    margin-bottom: 1.5rem;
+}
+
+.other-season h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.season-episodes-compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 0.5rem;
+}
+
+.episode-compact {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem;
+    border-radius: var(--border-radius);
+    text-decoration: none;
+    color: var(--text-secondary);
+    transition: var(--transition);
+    border: 1px solid var(--border-color);
+}
+
+.episode-compact:hover {
+    background: rgba(255,255,255,0.05);
+    color: var(--text-primary);
+}
+
+.ep-num {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.ep-title {
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .episode-sidebar {
+        width: 100%;
+        max-height: 50vh;
+    }
+    
+    .episode-navigation {
+        bottom: 80px;
+        left: 1rem;
+        right: 1rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .episode-sidebar {
+        padding: 1rem;
+    }
+    
+    .nav-btn {
+        padding: 0.75rem;
+        font-size: 0.9rem;
+    }
+    
+    .season-episodes-compact {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    }
+}
+</style>
+{% endblock %}

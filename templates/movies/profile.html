@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+
+{% block title %}Profil - KinoBox.uz{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="profile-header">
+        <div class="profile-avatar">
+            {% if profile.avatar %}
+                <img src="{{ profile.avatar.url }}" alt="Avatar">
+            {% else %}
+                <div class="avatar-placeholder">{{ user.username.0|upper }}</div>
+            {% endif %}
+            <button class="avatar-edit" onclick="document.getElementById('avatar-input').click()">
+                <i class="fas fa-camera"></i>
+            </button>
+        </div>
+        
+        <div class="profile-info">
+            <h1>{{ user.get_full_name|default:user.username }}</h1>
+            <p class="username">@{{ user.username }}</p>
+            
+            {% if profile.subscription_plan %}
+                <div class="subscription-status">
+                    <span class="subscription-badge subscription-{{ profile.subscription_plan.name }}">
+                        <i class="fas fa-crown"></i>
+                        {{ profile.subscription_plan.get_name_display }}
+                    </span>
+                    {% if profile.has_active_subscription %}
+                        <span class="subscription-date">
+                            {{ profile.subscription_end|date:"d.m.Y" }} gacha
+                        </span>
+                    {% else %}
+                        <span class="subscription-expired">Muddati tugagan</span>
+                    {% endif %}
+                </div>
+            {% else %}
+                <a href="/subscription-plans/" class="subscribe-btn">
+                    <i class="fas fa-crown"></i> Obuna bo'ling
+                </a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="profile-tabs">
+        <button class="tab-btn active" onclick="showTab('info')">
+            <i class="fas fa-user"></i> Ma'lumotlar
+        </button>
+        <button class="tab-btn" onclick="showTab('watchlist')">
+            <i class="fas fa-heart"></i> Sevimlilar
+        </button>
+        <button class="tab-btn" onclick="showTab('history')">
+            <i class="fas fa-history"></i> Tarix
+        </button>
+        <button class="tab-btn" onclick="showTab('comments')">
+            <i class="fas fa-comments"></i> Sharhlar
+        </button>
+    </div>
+    
+    <!-- Profile Info Tab -->
+    <div id="info-tab" class="tab-content active">
+        <form method="post" enctype="multipart/form-data" class="profile-form">
+            {% csrf_token %}
+            <input type="file" id="avatar-input" name="avatar" accept="image/*" style="display: none;" onchange="this.form.submit()">
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="first_name">Ism</label>
+                    <input type="text" name="first_name" value="{{ user.first_name }}" placeholder="Ismingiz">
+                </div>
+                <div class="form-group">
+                    <label for="last_name">Familiya</label>
+                    <input type="text" name="last_name" value="{{ user.last_name }}" placeholder="Familiyangiz">
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" name="email" value="{{ user.email }}" placeholder="email@example.com">
+            </div>
+            
+            <div class="form-group">
+                <label for="phone_number">Telefon raqami</label>
+                <input type="tel" name="phone_number" value="{{ profile.phone_number }}" placeholder="+998 90 123 45 67">
+            </div>
+            
+            <button type="submit" class="save-btn">
+                <i class="fas fa-save"></i> Saqlash
+            </button>
+        </form>
+        
+        {% if profile.subscription_plan %}
+        <div class="subscription-details">
+            <h3><i class="fas fa-crown"></i> Obuna ma'lumotlari</h3>
+            <div class="subscription-info">
+                <div class="info-item">
+                    <span class="label">Rejangiz:</span>
+                    <span class="value">{{ profile.subscription_plan.get_name_display }}</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">Qurilmalar:</span>
+                    <span class="value">{{ profile.active_devices }}/{{ profile.subscription_plan.device_limit }}</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">Holati:</span>
+                    <span class="value {% if profile.has_active_subscription %}active{% else %}expired{% endif %}">
+                        {% if profile.has_active_subscription %}Faol{% else %}Tugagan{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Watchlist Tab -->
+    <div id="watchlist-tab" class="tab-content">
+        <h3><i class="fas fa-heart"></i> Sevimli filmlar</h3>
+        <div class="watchlist-grid">
+            {% for movie in watchlist %}
+            <div class="watchlist-item">
+                <img src="{{ movie.poster.url }}" alt="{{ movie.title }}">
+                <div class="item-info">
+                    <h4>{{ movie.title }}</h4>
+                    <p>{{ movie.release_year }} • ⭐ {{ movie.rating }}</p>
+                </div>
+                <button class="remove-btn" onclick="removeFromWatchlist({{ movie.id }})">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <i class="fas fa-heart-broken"></i>
+                <p>Sevimli filmlaringiz yo'q</p>
+                <a href="/browse/" class="browse-btn">Filmlarni ko'rish</a>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <h3><i class="fas fa-tv"></i> Sevimli seriallar</h3>
+        <div class="watchlist-grid">
+            {% for series in series_watchlist %}
+            <div class="watchlist-item">
+                <img src="{{ series.poster.url }}" alt="{{ series.title }}">
+                <div class="item-info">
+                    <h4>{{ series.title }}</h4>
+                    <p>{{ series.release_year }} • {{ series.total_episodes }} qism</p>
+                </div>
+                <button class="remove-btn" onclick="removeFromSeriesWatchlist({{ series.id }})">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <i class="fas fa-tv"></i>
+                <p>Sevimli seriallaringiz yo'q</p>
+                <a href="/browse/?type=series" class="browse-btn">Seriallarni ko'rish</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Watch History Tab -->
+    <div id="history-tab" class="tab-content">
+        <h3><i class="fas fa-history"></i> Ko'rish tarixi</h3>
+        <div class="history-list">
+            {% for item in watch_history %}
+            <div class="history-item">
+                {% if item.movie %}
+                    <img src="{{ item.movie.poster.url }}" alt="{{ item.movie.title }}">
+                    <div class="item-info">
+                        <h4>{{ item.movie.title }}</h4>
+                        <p>Film • {{ item.watched_at|date:"d.m.Y H:i" }}</p>
+                        <div class="progress-bar">
+                            <div class="progress" style="width: {% widthratio item.progress item.movie.duration 100 %}%"></div>
+                        </div>
+                    </div>
+                {% elif item.episode %}
+                    <img src="{{ item.episode.series.poster.url }}" alt="{{ item.episode.series.title }}">
+                    <div class="item-info">
+                        <h4>{{ item.episode.series.title }}</h4>
+                        <p>S{{ item.episode.season }}E{{ item.episode.episode_number }} • {{ item.watched_at|date:"d.m.Y H:i" }}</p>
+                        <div class="progress-bar">
+                            <div class="progress" style="width: {% widthratio item.progress item.episode.duration 100 %}%"></div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <i class="fas fa-history"></i>
+                <p>Ko'rish tarixi bo'sh</p>
+                <a href="/browse/" class="browse-btn">Filmlarni ko'rish</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Comments Tab -->
+    <div id="comments-tab" class="tab-content">
+        <h3><i class="fas fa-comments"></i> Mening sharhlarim</h3>
+        <div class="comments-list">
+            {% for comment in user_comments %}
+            <div class="comment-item">
+                <div class="comment-header">
+                    <h4>
+                        {% if comment.movie %}
+                            {{ comment.movie.title }}
+                        {% else %}
+                            {{ comment.series.title }}
+                        {% endif %}
+                    </h4>
+                    <div class="comment-actions">
+                        <button class="edit-btn" onclick="editComment({{ comment.id }})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="delete-btn" onclick="deleteComment({{ comment.id }})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="comment-content">
+                    <p>{{ comment.content }}</p>
+                    {% if comment.rating %}
+                        <div class="rating">
+                            {% for i in "12345" %}
+                                <i class="fas fa-star {% if forloop.counter <= comment.rating %}active{% endif %}"></i>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="comment-date">
+                    {{ comment.created_at|date:"d.m.Y H:i" }}
+                    {% if comment.updated_at != comment.created_at %}
+                        • Tahrirlangan
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <i class="fas fa-comment-slash"></i>
+                <p>Hali sharh qoldirmadingiz</p>
+                <a href="/browse/" class="browse-btn">Filmlarni ko'rish</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
